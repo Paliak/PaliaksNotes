@@ -8,5 +8,7 @@ theme:
   hljs_languages:
     - powershell
 plugins: []
+markdown_extensions:
+  - attr_list
 
 repo_url: "https://github.com/Paliak"
