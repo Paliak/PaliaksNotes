@@ -18,21 +18,56 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
       - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
       - uses: actions/configure-pages@v4
-      - name: Install Tools
+
+      - name: Install tools
         run: |
-          npm i clean-css-cli
-          npm i html-minifier
+          npm ci
           pip install mkdocs
-          sudo apt-get install -y moreutils
-      - name: Build Website
+
+      - name: Build website
         run: mkdocs build
-      - name: Minify Generated Files
+
+      - name: Minify generated files
         run: |
-          for file in $(find site/ -name "*.html" -type f); do npx html-minifier --collapse-whitespace --remove-comments --remove-optional-tags --remove-redundant-attributes --remove-script-type-attributes --remove-tag-whitespace --use-short-doctype --minify-css true --minify-js true $file | sponge $file; done
-          for file in $(find site/ -name "*.css" -type f); do npx clean-css-cli $file | sponge $file; done
+          set -euo pipefail
+
+          html_min=./node_modules/.bin/html-minifier
+          css_min=./node_modules/.bin/cleancss
+
+          while IFS= read -r -d '' file; do
+            tmp="${file}.min.tmp"
+            "$html_min" \
+              --collapse-whitespace \
+              --remove-comments \
+              --remove-optional-tags \
+              --remove-redundant-attributes \
+              --remove-default-type-attributes \
+              --collapse-boolean-attributes \
+              --remove-attribute-quotes \
+              --use-short-doctype \
+              --minify-css \
+              --minify-js \
+              "$file" -o "$tmp"
+            mv "$tmp" "$file"
+          done < <(find site -type f -name '*.html' -print0)
+
+          while IFS= read -r -d '' file; do
+            tmp="${file}.min.tmp"
+            "$css_min" -o "$tmp" "$file"
+            mv "$tmp" "$file"
+          done < <(find site -type f -name '*.css' -print0)
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
